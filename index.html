@@ -526,6 +526,15 @@ body.sh #sheet{transform:none}
 .cas .alc+.alc+.alc{animation-delay:.4s}
 .pxm{display:inline-block;font-size:11px;font-weight:600;padding:3px 9px;border-radius:10px;background:rgba(210,166,121,.18);background:color-mix(in srgb,var(--ac) 18%,transparent);color:var(--ac);white-space:nowrap}
 </style>
+<style>
+.frc{position:relative;overflow:hidden;margin-bottom:12px;padding:20px 20px 14px;border-radius:24px;border:1px solid color-mix(in srgb,var(--ac) 45%,transparent);background:linear-gradient(150deg,color-mix(in srgb,var(--ac) 22%,var(--s1)),var(--s1) 70%);color:var(--tx)}
+.frc:before{content:"\201C";position:absolute;top:-14px;right:14px;font:120px/1 Georgia,serif;color:var(--ac);opacity:.28}
+.frq{position:relative;margin:0 0 12px;font:italic 19px/1.5 Georgia,'Times New Roman',serif}
+.frb{font-size:13px;color:var(--t2);margin-bottom:12px;overflow-wrap:anywhere}
+.frr{display:flex;gap:8px}
+.frr button{font:inherit;font-size:14px;border-radius:99px;padding:8px 16px;border:1px solid var(--ac);background:none;color:var(--tx)}
+.frr button[data-open]{background:var(--ac);color:var(--on)}
+</style>
 </head>
 <body>
 <section class="scr on" id="home">
@@ -691,14 +700,104 @@ function albPick(a){var h='<h3 class="sh2">A\u00f1adir a '+esc(a.name)+'</h3><di
 function albMenu(a){openSheet('<h3 class="sh2">'+esc(a.name)+'</h3><button class="r" data-albren="'+a.id+'">'+ic('type')+'Cambiar nombre</button><button class="r d" data-albdel="'+a.id+'">'+ic('trash')+'Eliminar \u00e1lbum</button>')}
 function albRenSheet(a){openSheet('<h3 class="sh2">Cambiar nombre</h3><input class="alin" id="alname" maxlength="30" value="'+esc(a.name)+'" autocomplete="off"><button class="go" style="width:100%;margin-top:12px" data-albrn="'+a.id+'">Guardar</button>')}
 function albDelSheet(a){openSheet('<h3 class="sh2">\u00bfEliminar este \u00e1lbum?</h3><p style="color:var(--t2);font-size:14px;margin:0 0 12px">\u00ab'+esc(a.name)+'\u00bb desaparece, pero los libros no se borran.</p><button class="r d" data-albdy="'+a.id+'">'+ic('trash')+'Eliminar \u00e1lbum</button>')}
+/* ===== Frases de tus libros: se sacan en el celular, sin internet ni IA externa ===== */
+var frN=Math.floor(Date.now()/864e5),frBusy=false;
+function frData(){try{return JSON.parse(localStorage.getItem('pl-fr'))||{}}catch(e){return {}}}
+function frPick(txt){
+var good=/\b(vida|vivir|sue[ñn]os?|amor|amar|coraz[óo]n|alma|esperanza|camino|valor|miedo|libertad|feliz|felicidad|tiempo|mundo|siempre|nunca|futuro|fuerza|luz|estrellas?|verdad|life|dreams?|love|heart|hope|courage)\b/gi;
+var bad=/https?:|www\.|@|©|isbn|copyright|editorial|derechos|cap[íi]tulo|\d/i;
+return (txt.replace(/\s+/g,' ').match(/[^.!?…]+[.!?…]+[»”"]?/g)||[]).map(function(x){return x.trim()}).filter(function(x){return x.length>=50&&x.length<=170&&/^[A-ZÁÉÍÓÚÑ¿¡«“]/.test(x)&&!/^[—–-]|[—–]/.test(x)&&!bad.test(x)}).map(function(x){return [x,(x.match(good)||[]).length]}).filter(function(x){return x[1]>0})}
+async function frText(b,buf){
+var lim=Math.max(b.p||0,.35),out=[],i;
+if(b.type==='EPUB'){var E=await openEpub(buf),n=E.spine.length,a=n>5?Math.floor(n*.08):0,z=Math.max(a+1,Math.ceil(n*lim));
+for(i=a;i<z&&i<a+15;i++){var d=new DOMParser().parseFromString(await zText(E.zip,E.spine[i].path)||'','text/html');Array.prototype.forEach.call(d.querySelectorAll('p'),function(e){out.push(e.textContent)})}}
+else if(b.type==='PDF'){if(!await loadPdf())throw 0;var doc=await pdfjsLib.getDocument({data:buf.slice(0)}).promise,m=doc.numPages,s0=m>10?Math.floor(m*.08)+1:1,e0=Math.max(s0,Math.ceil(m*lim)),t='';
+for(i=s0;i<=e0&&i<s0+40;i++){var c=await(await doc.getPage(i)).getTextContent();t+=' '+c.items.map(function(x){return x.str}).join(' ')}doc.destroy();out.push(t)}
+else{var zp=await JSZip.loadAsync(buf),x=xml(await zText(zp,'word/document.xml')),ps=x.getElementsByTagNameNS('*','p');
+for(i=0;i<ps.length&&i<Math.max(40,ps.length*lim);i++)out.push(Array.prototype.map.call(ps[i].getElementsByTagNameNS('*','t'),function(y){return y.textContent}).join(''))}
+var seen={},all=[];out.forEach(function(t){frPick(t).forEach(function(q){if(!seen[q[0]]){seen[q[0]]=1;all.push(q)}})});
+return all.sort(function(u,v){return v[1]-u[1]}).slice(0,12).map(function(q){return q[0]})}
+async function frScan(){
+if(frBusy)return;frBusy=true;
+try{for(var i=0;i<books.length;i++){var b=books[i];if(frData()[b.id])continue;
+try{var buf=await tx('files','readonly',function(s){return s.get(b.id)});if(!buf)continue;var r=await frText(b,buf),d=frData();d[b.id]=r;localStorage.setItem('pl-fr',JSON.stringify(d));frShow()}catch(e){}}}finally{frBusy=false}}
+function frInner(){
+var d=frData(),l=[],k=0,more=true;
+while(more){more=false;books.forEach(function(b){var f=(d[b.id]||[])[k];if(f){l.push([f,b]);more=true}});k++}
+if(!l.length)return '<p class="frq">'+(books.length?'Buscando frases en tus libros…':'Añade un libro y aquí aparecerán sus frases.')+'</p>';
+var q=l[frN%l.length];
+if(books.length&&books.every(function(b){return d[b.id]}))more=false;
+return '<p class="frq">'+esc(q[0])+'</p><div class="frb">De «'+esc(q[1].title)+'»'+(q[1].author?', '+esc(q[1].author):'')+'</div><div class="frr"><button data-open="'+q[1].id+'">Abrir libro</button><button data-frn>Otra frase</button></div>'}
+function frShow(){var e=document.getElementById('frc');if(e)e.innerHTML=frInner()}
+function frHTML(){if(loaded)setTimeout(frScan,600);var d=frData(),none=books.length&&books.every(function(b){return d[b.id]&&!d[b.id].length});return none?'':'<div class="frc" id="frc">'+frInner()+'</div>'}
+document.addEventListener('click',function(e){if(e.target.closest('[data-frn]')){frN++;frShow()}});
+/* ===== ¿Cuánto me falta?: aprende tu ritmo mientras lees ===== */
+var rtId='',rtP=0,rtT=0;
+function rtData(){try{return JSON.parse(localStorage.getItem('pl-rt'))||{}}catch(e){return {}}}
+function rtTick(){
+var r=document.getElementById('reader');
+if(!cur||!r||!r.classList.contains('on')||document.hidden){rtId='';return}
+var now=Date.now(),p=cur.p||0;
+if(rtId!==cur.id){rtId=cur.id;rtP=p;rtT=now;return}
+if(p===rtP)return;
+var dp=p-rtP,dt=(now-rtT)/1000;rtP=p;rtT=now;
+if(dp>0&&dp<.1&&dt>=4&&dt<=300){var d=rtData(),x=d[cur.id]||[0,0];d[cur.id]=[x[0]+dt,x[1]+dp];try{localStorage.setItem('pl-rt',JSON.stringify(d))}catch(e){}}}
+setInterval(rtTick,2000);
+function rtLeft(b){
+var x=rtData()[b.id];if(!x||x[0]<120||!x[1])return '';
+var m=Math.max(1,Math.round(x[0]/x[1]*(1-b.p)/60)),h=Math.floor(m/60);
+return ' \u00b7 faltan '+(h?h+' h '+(m%60)+' min':m+' min')}
+/* ===== Leer en voz alta: usa la voz del celular ===== */
+var vzOn=false,vzTk=0;
+function vzStop(){vzOn=false;vzTk++;if(window.speechSynthesis)speechSynthesis.cancel();}
+function vzParts(t){var out=[],c='';(t.replace(/\s+/g,' ').match(/[^.!?;:]+[.!?;:]*/g)||[]).forEach(function(f){f.split(' ').forEach(function(w){if((c+' '+w).length>180){out.push(c);c=w}else c+=(c?' ':'')+w});if(/[.!?]$/.test(c)){out.push(c);c=''}});if(c.trim())out.push(c);return out}
+function vzSay(list,tk,done,paso){
+var i=0;(function next(){if(tk!==vzTk)return;if(i>=list.length)return done();
+if(paso)paso(i);var u=new SpeechSynthesisUtterance(list[i++]);u.lang='es-ES';var v=speechSynthesis.getVoices().filter(function(x){return /^es/i.test(x.lang)})[0];if(v){u.voice=v;u.lang=v.lang}
+u.onend=next;u.onerror=function(){if(tk===vzTk){vzStop();note('No se pudo leer','Revisa que tu celular tenga instalada una voz en español.')}};window.vzU=u;speechSynthesis.speak(u)})()}
+/* ===== Lectura en voz alta: apartado del inicio, con avance propio (no mueve la lectura normal) ===== */
+var oi=null;
+function oiData(){try{return JSON.parse(localStorage.getItem('pl-au'))||{}}catch(e){return {}}}
+function oiHTML(){
+if(!books.length)return '';
+return '<div class="wd wide" style="gap:4px"><div class="wt">Lectura en voz alta</div>'+books.map(function(b){return '<button data-oi="'+b.id+'" style="display:flex;gap:10px;align-items:center;width:100%;padding:9px 0;border:0;background:none;color:inherit;font:inherit;text-align:left"><span style="flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--ac);color:var(--on)">▶</span><span style="min-width:0;overflow-wrap:anywhere">'+esc(b.title)+'<br><small style="color:var(--t2)">'+b.type+(oiData()[b.id]?' · continuar escuchando':'')+'</small></span></button>'}).join('')+'</div>'}
+async function oiSource(b){
+var buf=await tx('files','readonly',function(s){return s.get(b.id)});
+function tags(root){return Array.prototype.map.call(root.querySelectorAll('h1,h2,h3,h4,p,li'),function(e){return e.textContent}).join(' ')}
+if(b.type==='EPUB'){var E=await openEpub(buf);return{n:E.spine.length,get:async function(i){return tags(new DOMParser().parseFromString(await zText(E.zip,E.spine[i].path)||'','text/html'))}}}
+if(b.type==='PDF'){if(!await loadPdf())throw 0;var d=await pdfjsLib.getDocument({data:buf}).promise;return{n:d.numPages,get:async function(i){var c=await(await d.getPage(i+1)).getTextContent();return c.items.map(function(x){return x.str}).join(' ')}}}
+var box=document.createElement('template');box.innerHTML=await docxHtml(buf);return{n:1,get:async function(){return tags(box.content)}}}
+function oiBtn(){var e=document.getElementById('oiP');if(e)e.textContent=vzOn?'❚❚ Pausar':'▶ Escuchar'}
+async function oiPlay(){
+if(!window.speechSynthesis)return note('No disponible','Este navegador no puede leer en voz alta.');
+var o=oi;vzOn=true;var tk=++vzTk;speechSynthesis.cancel();oiBtn();
+try{
+while(o.u<o.src.n){
+var list=vzParts(await o.src.get(o.u));if(tk!==vzTk)return;
+if(o.k<list.length){
+return vzSay(list.slice(o.k).reduce(function(a,t){a.push(t);return a},[]),tk,function(){o.u++;o.k=0;oiSave();oiPlay()},function(j){o.k=o.base+j;oiSave();document.getElementById('oiT').textContent=list[o.k]},o.base=o.k)}
+o.u++;o.k=0}
+o.u=0;o.k=0;oiSave();vzStop();oiBtn();document.getElementById('oiT').textContent=o.vacio?'':'Fin del libro.'
+}catch(e){vzStop();oiBtn()}}
+function oiSave(){var d=oiData();d[oi.id]=[oi.u,oi.k];try{localStorage.setItem('pl-au',JSON.stringify(d))}catch(e){}}
+async function oiOpen(id){
+var b=getB(id);if(!b)return;vzStop();
+openSheet('<h3 id="oi">'+esc(b.title)+'</h3><p id="oiT" style="min-height:4.5em;color:var(--t2)">Preparando…</p><button class="r" id="oiP" data-oip>▶ Escuchar</button><button class="r" data-oir>↺ Desde el principio</button>');
+try{var src=await oiSource(b),p=oiData()[id]||[0,0];oi={id:id,src:src,u:p[0],k:p[1]};oiPlay()}catch(e){document.getElementById('oiT').textContent='No se pudo abrir este libro.'}}
+document.addEventListener('click',function(e){var t=e.target,x;
+if((x=t.closest('[data-oi]')))return oiOpen(x.dataset.oi);
+if(t.closest('[data-oip]')&&oi){if(vzOn){vzStop();oiBtn()}else oiPlay()}
+if(t.closest('[data-oir]')&&oi){vzStop();oi.u=0;oi.k=0;oiSave();oiPlay()}});
+setInterval(function(){if(vzOn&&!document.body.classList.contains('sh')){vzStop()}else if(!vzOn)oiBtn()},500);
 function dashHTML(){
 var h=greet(),ub=books.filter(function(b){return !b.read}),rdn=books.length-ub.length,last=ub.filter(function(b){return b.p>0}).sort(function(a,b){return b.t-a.t})[0],st=streak(),ds={},C=119.4,i,wk=0,kk=0;
 readDays().forEach(function(k){ds[k]=1});
 for(i=0;i<7;i++){var d0=new Date();d0.setDate(d0.getDate()-i);if(ds[dayKey(d0)])wk++}
+h+=frHTML();h+=oiHTML();
 h+='<div class="fts">'+['EPUB','PDF','Word'].map(function(f){var n=ub.filter(function(b){return b.type===f}).length;return '<button class="wd ft" data-fx="'+f+'"><span class="wi">'+FI[f.toLowerCase()].replace('width="26" height="26"','width="20" height="20"')+'</span><div class="wt">'+f+'</div><div class="wm">'+(P2.cnt?n+(n===1?' libro':' libros'):'')+'</div></button>'}).join('')+'</div>';
 h+='<div class="wg2">';
 var nb=last||ub.slice().sort(function(x,y){return y.t-x.t})[0];
-if(nb){var pc=Math.round(nb.p*100);h+='<button class="wd" data-open="'+nb.id+'"><div class="cv wcv">'+cov(nb)+'</div><div style="width:100%"><div class="wt">'+esc(nb.title)+'</div><div class="wm">'+(last?'Continuar \u00b7 '+pc+'%':'Empieza a leer')+'</div>'+(last?'<div class="wbar"><i style="width:'+pc+'%"></i></div>':'')+'</div></button>'}
+if(nb){var pc=Math.round(nb.p*100);h+='<button class="wd" data-open="'+nb.id+'"><div class="cv wcv">'+cov(nb)+'</div><div style="width:100%"><div class="wt">'+esc(nb.title)+'</div><div class="wm">'+(last?'Continuar \u00b7 '+pc+'%'+rtLeft(last):'Empieza a leer')+'</div>'+(last?'<div class="wbar"><i style="width:'+pc+'%"></i></div>':'')+'</div></button>'}
 else h+='<div class="wd"><span class="wi">'+ic('book',30)+'</span><div><div class="wt">Empieza a leer</div><div class="wm">A\u00f1ade tu primer libro</div></div></div>';
 h+='<div class="wd"><span class="wi flm">'+ic('flame',26)+'</span><div><div class="wn" data-cu>'+st+'<small>'+(st===1?'d\u00eda':'d\u00edas')+'</small></div><div class="wt">Racha</div><div class="wm">'+(st?'\u00a1Sigue as\u00ed!':'Lee hoy para empezar')+'</div></div></div></div>';
 var M=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'],nw=new Date();
