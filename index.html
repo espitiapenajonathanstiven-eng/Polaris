@@ -745,7 +745,12 @@ if(books.length&&books.every(function(b){return d[b.id]}))more=false;
 return '<p class="frq">'+esc(q[0])+'</p><div class="frb">De «'+esc(q[1].title)+'»'+(q[1].author?', '+esc(q[1].author):'')+'</div><div class="frr"><button data-open="'+q[1].id+'">Abrir libro</button><button data-frn>Otra frase</button></div>'}
 function frShow(){var e=document.getElementById('frc');if(e)e.innerHTML=frInner()}
 function frHTML(){if(loaded)setTimeout(frScan,600);var d=frData(),none=books.length&&books.every(function(b){return d[b.id]&&!d[b.id].length});return none?'':'<div class="frc" id="frc">'+frInner()+'</div>'}
-document.addEventListener('click',function(e){if(e.target.closest('[data-frn]')){frN++;frShow()}});
+var frT=Date.now();
+document.addEventListener('click',function(e){if(e.target.closest('[data-frn]')){frN++;frT=Date.now();frShow()}});
+setInterval(function(){var c=document.getElementById('frc');
+if(!c||document.hidden||document.body.classList.contains('sh')){frT=Date.now();return}
+if(Date.now()-frT<10000)return;frT=Date.now();c.style.transition='opacity .5s';c.style.opacity=0;
+setTimeout(function(){frN++;frShow();c.style.opacity=1},500)},1000);
 /* ===== ¿Cuánto me falta?: aprende tu ritmo mientras lees ===== */
 var rtId='',rtP=0,rtT=0;
 function rtData(){try{return JSON.parse(localStorage.getItem('pl-rt'))||{}}catch(e){return {}}}
@@ -816,7 +821,37 @@ if((x=t.closest('[data-oi]')))return oiOpen(x.dataset.oi);
 if(t.closest('[data-oip]')&&oi){if(vzOn){vzStop();oiBtn()}else oiPlay()}
 if(t.closest('[data-oir]')&&oi){vzStop();oi.u=0;oi.k=0;oiSave();oiPlay()}});
 setInterval(function(){if(vzOn&&!document.body.classList.contains('sh')){vzStop()}else if(!vzOn)oiBtn()},500);
+/* ===== Álbumes automáticos por género: primero el EPUB, luego internet ===== */
+var GEN=[['Poesía',/poetry|poes[ií]a|poems|poemas/],['Misterio',/myster|misterio|detective|crime|polic[ií]|thriller|suspens/],['Ciencia ficción',/science fiction|ciencia ficci[óo]n|sci-fi|dystop|distop/],['Fantasía',/fantas/],['Terror',/horror|terror/],['Romance',/romance|love stor|rom[áa]ntic/],['Infantil y juvenil',/juvenile|children|infantil|juvenil|young adult/],['Biografía',/biograph|biograf|memoir|memorias/],['Autoayuda',/self-help|autoayuda|superaci[óo]n|personal growth/],['Historia',/\bhistory\b|\bhistoria\b/],['Filosofía',/philosoph|filosof/],['Ciencia',/\bscience\b|\bciencias?\b|mathemat|physics|biology|chemistry/],['Novela',/fiction|ficci[óo]n|novel|narrativa|literat/]];
+var genBusy=false;
+function genDe(t){t=(t||'').toLowerCase();for(var i=0;i<GEN.length;i++)if(GEN[i][1].test(t))return GEN[i][0];return ''}
+async function genWeb(b){
+var ti=b.title.replace(/[_]+/g,' ').replace(/\(.*?\)|\[.*?\]/g,'').trim(),au=b.author||'';
+var r=await fetch('https://openlibrary.org/search.json?limit=3&fields=title,subject&title='+encodeURIComponent(ti)+(au?'&author='+encodeURIComponent(au):''));
+if(!r.ok)throw 0;
+var g=genDe(((await r.json()).docs||[]).map(function(d){return (d.subject||[]).join(' | ')}).join(' | '));
+if(g)return g;
+var q=await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=3&q='+encodeURIComponent('intitle:'+ti+(au?' inauthor:'+au:'')));
+if(!q.ok)throw 0;
+return genDe(((await q.json()).items||[]).map(function(x){return (x.volumeInfo.categories||[]).join(' ')}).join(' '))}
+async function genScan(){
+if(genBusy)return;genBusy=true;var cambio=false;
+try{var d={};try{d=JSON.parse(lsGet('pl-gen'))||{}}catch(e){}
+for(var i=0;i<books.length;i++){var b=books[i];if(d[b.id])continue;
+try{var g='';
+if(b.type==='Word'||(b.type==='PDF'&&!b.author))g='Documentos';
+else{if(b.type==='EPUB'){var z=await JSZip.loadAsync(await tx('files','readonly',function(s){return s.get(b.id)})),f=z.file(/\.opf$/i)[0];if(f)g=genDe(((await f.async('string')).match(/<dc:subject[^>]*>[^<]*/g)||[]).join(' ').replace(/<[^>]*>/g,' '))}
+if(!g){if(!navigator.onLine)continue;g=await genWeb(b)||'Sin género'}}
+var id='g-'+g,a=albGet(id);if(!a){a={id:id,name:g,ids:[]};albums.push(a)}
+if(a.ids.indexOf(b.id)<0)a.ids.push(b.id);
+d[b.id]=g;lsSet('pl-gen',JSON.stringify(d));saveAlb();cambio=true}catch(e){}}
+}finally{genBusy=false}
+var r=document.getElementById('reader');
+if(cambio&&!document.body.classList.contains('sh')&&!(r&&r.classList.contains('on')))render()}
+window.addEventListener('online',genScan);
 function dashHTML(){
+if(loaded)setTimeout(genScan,900);
+
 var h=greet(),ub=books.filter(function(b){return !b.read}),rdn=books.length-ub.length,last=ub.filter(function(b){return b.p>0}).sort(function(a,b){return b.t-a.t})[0],st=streak(),ds={},C=119.4,i,wk=0,kk=0;
 readDays().forEach(function(k){ds[k]=1});
 for(i=0;i<7;i++){var d0=new Date();d0.setDate(d0.getDate()-i);if(ds[dayKey(d0)])wk++}
