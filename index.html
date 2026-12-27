@@ -701,7 +701,7 @@ function albNew(name){var a={id:'a'+Date.now().toString(36)+Math.floor(Math.rand
 function albBooks(a){return a.ids.map(getB).filter(Boolean)}
 function albMerge(arr){if(!Array.isArray(arr))return;arr.forEach(function(x){if(!x||!x.id||!Array.isArray(x.ids))return;var e=albGet(x.id);if(!e)albums.push({id:String(x.id),name:String(x.name||'\u00c1lbum').slice(0,30),ids:x.ids.slice()});else x.ids.forEach(function(i){if(e.ids.indexOf(i)<0)e.ids.push(i)})});saveAlb()}
 function alFan(bs){var n=Math.min(bs.length,3);if(!n)return '<div class="alfn alem">'+ic('books',40)+'</div>';var P=n===1?[[27,0,1]]:n===2?[[7,-9,1],[45,9,2]]:[[2,-11,1],[50,11,1],[26,0,2]],o=bs.slice(0,n);if(n===3)o=[bs[1],bs[2],bs[0]];return '<div class="alfn">'+o.map(function(b,i){var p=P[i];return '<div class="alfc" style="left:'+p[0]+'%;transform:rotate('+p[1]+'deg)'+(p[2]===2?' scale(1.08)':'')+';z-index:'+p[2]+'">'+cov(b)+'</div>'}).join('')+'</div>'}
-function albHTML(){var h='<div class="alh wt">Tus \u00e1lbumes</div><div class="alsc"><button class="alc aln" data-albnew aria-label="Nuevo \u00e1lbum"><span class="alp">+</span><b>Nuevo \u00e1lbum</b></button>';
+function albHTML(){if(!albums.length)return '';var h='<div class="alh wt">Tus \u00e1lbumes</div><div class="alsc">';
 albums.forEach(function(a){var bs=albBooks(a);h+='<button class="alc" data-alb="'+a.id+'" style="--h:'+hue(a.name)+'"><div class="alf">'+alFan(bs)+'</div><div class="alg"><b>'+esc(a.name)+'</b><small>'+bs.length+(bs.length===1?' libro':' libros')+'</small></div></button>'});
 return h+'</div>'}
 function albPage(){var a=albGet(albSel);if(!a){albSel=null;return libHTML()}
@@ -1058,7 +1058,7 @@ closeSheet();render();if($('#detail').classList.contains('on')&&a!=='del')showDe
 }
 function confirmDel(b){openSheet('<h3>¿Mover «'+esc(b.title)+'» a la papelera?</h3><button class="r d" data-ok="'+b.id+'">'+ic('trash')+'Mover a la papelera</button><button class="r" data-no>Cancelar</button>')}
 function longSheet(b){openSheet('<h3>'+esc(b.title)+'</h3><button class="r" data-sa="fav" data-id="'+b.id+'">'+ic('heart')+(b.fav?'Quitar de favoritos':'Marcar como favorito')+'</button><button class="r" data-sa="read" data-id="'+b.id+'">'+ic('check')+(b.read?'Devolver a la biblioteca':'Marcar como leído')+'</button><button class="r d" data-sa="del" data-id="'+b.id+'">'+ic('trash')+'Eliminar</button>')}
-function addSheet(){var o=[['EPUB','epub','Formato de libro digital'],['PDF','pdf','Documento PDF'],['Word','word','Documento de Word']];openSheet('<h3 class="sh2">Añadir libro</h3>'+o.map(function(x){return '<button class="opt" data-fmt="'+x[0]+'"><span class="fi">'+FI[x[1]]+'</span><span class="ot"><b>'+x[0]+'</b><small>'+x[2]+'</small></span>'+ic('chev',20)+'</button>'}).join(''))}
+function addSheet(){var o=[['EPUB','epub','Formato de libro digital'],['PDF','pdf','Documento PDF'],['Word','word','Documento de Word']];openSheet('<h3 class="sh2">Añadir</h3>'+o.map(function(x){return '<button class="opt" data-fmt="'+x[0]+'"><span class="fi">'+FI[x[1]]+'</span><span class="ot"><b>'+x[0]+'</b><small>'+x[2]+'</small></span>'+ic('chev',20)+'</button>'}).join('')+'<button class="opt" data-albnew><span class="fi">'+ic('books',24)+'</span><span class="ot"><b>Nuevo álbum</b><small>Crea uno a tu gusto</small></span>'+ic('chev',20)+'</button>')}
 function openDrawer(){tab='perfil';srch=false;pedit=false;render()}
 function menuSheet(){openDrawer()}
 /* Foto de perfil: recorte cuadrado de 320 px; queda como borrador (draftPh) hasta pulsar Guardar */
