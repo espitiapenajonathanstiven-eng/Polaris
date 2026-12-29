@@ -849,6 +849,16 @@ d[b.id]=g;lsSet('pl-gen',JSON.stringify(d));saveAlb();cambio=true}catch(e){}}
 var r=document.getElementById('reader');
 if(cambio&&!document.body.classList.contains('sh')&&!(r&&r.classList.contains('on')))render()}
 window.addEventListener('online',genScan);
+/* ===== Pantalla encendida al leer (con límite de 10 min sin tocarla) ===== */
+var wl=null,wlBusy=false,wlT=Date.now();
+['touchstart','pointerdown','keydown','scroll'].forEach(function(ev){document.addEventListener(ev,function(){wlT=Date.now()},{passive:true,capture:true})});
+async function wlTick(){
+if(!navigator.wakeLock||wlBusy)return;
+var r=document.getElementById('reader'),si=!document.hidden&&((r&&r.classList.contains('on')&&Date.now()-wlT<6e5)||vzOn);
+wlBusy=true;
+try{if(si&&(!wl||wl.released))wl=await navigator.wakeLock.request('screen');else if(!si&&wl){await wl.release();wl=null}}catch(e){}
+wlBusy=false}
+setInterval(wlTick,2000);document.addEventListener('visibilitychange',wlTick);
 function dashHTML(){
 if(loaded)setTimeout(genScan,900);
 
