@@ -859,6 +859,19 @@ wlBusy=true;
 try{if(si&&(!wl||wl.released))wl=await navigator.wakeLock.request('screen');else if(!si&&wl){await wl.release();wl=null}}catch(e){}
 wlBusy=false}
 setInterval(wlTick,2000);document.addEventListener('visibilitychange',wlTick);
+/* ===== Descargar la app: solo se muestra en el navegador, no en la app instalada ===== */
+var APK='https://github.com/espitiapenajonathanstiven-eng/Polaris/releases/latest/download/Polaris.apk',insP=null;
+var enApp=matchMedia('(display-mode: standalone)').matches||navigator.standalone||document.referrer.indexOf('android-app://')===0;
+try{if(enApp)sessionStorage.setItem('pl-app','1');else enApp=!!sessionStorage.getItem('pl-app')}catch(e){}
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();insP=e});
+window.addEventListener('appinstalled',function(){lsSet('pl-noins','1');var c=document.getElementById('ins');if(c)c.remove()});
+function insHTML(){
+if(enApp||lsGet('pl-noins'))return '';
+var ios=/iphone|ipad|ipod/i.test(navigator.userAgent),st='font:inherit;font-size:14px;border-radius:99px;padding:9px 16px;border:1px solid var(--ac);text-decoration:none;';
+return '<div class="wd wide" id="ins" style="display:block"><div class="wt" style="margin-bottom:10px">Instala Polaris</div><div style="display:flex;flex-wrap:wrap;gap:8px">'+(ios?'':'<a href="'+APK+'" style="'+st+'background:var(--ac);color:var(--on)">Descargar APK</a>')+'<button data-ins="web" style="'+st+'background:none;color:inherit">Instalar desde la web</button><button data-ins="no" style="'+st+'border:0;background:none;color:var(--t2)">Ahora no</button></div></div>'}
+document.addEventListener('click',function(e){var t=e.target.closest('[data-ins]');if(!t)return;
+if(t.dataset.ins==='no'){lsSet('pl-noins','1');document.getElementById('ins').remove();return}
+if(insP){insP.prompt();insP=null}else note('Instalar desde la web',/iphone|ipad|ipod/i.test(navigator.userAgent)?'En Safari toca Compartir y luego «Añadir a pantalla de inicio».':'Abre el menú ⋮ del navegador y toca «Instalar app» o «Añadir a pantalla de inicio».')});
 function dashHTML(){
 if(loaded)setTimeout(genScan,900);
 
@@ -866,6 +879,7 @@ var h=greet(),ub=books.filter(function(b){return !b.read}),rdn=books.length-ub.l
 readDays().forEach(function(k){ds[k]=1});
 for(i=0;i<7;i++){var d0=new Date();d0.setDate(d0.getDate()-i);if(ds[dayKey(d0)])wk++}
 
+h+=insHTML();
 h+='<div class="wg2">';
 var nb=last||ub.slice().sort(function(x,y){return y.t-x.t})[0];
 if(nb){var pc=Math.round(nb.p*100);h+='<button class="wd" data-open="'+nb.id+'"><div class="cv wcv">'+cov(nb)+'</div><div style="width:100%"><div class="wt">'+esc(nb.title)+'</div><div class="wm">'+(last?'Continuar \u00b7 '+pc+'%'+rtLeft(last):'Empieza a leer')+'</div>'+(last?'<div class="wbar"><i style="width:'+pc+'%"></i></div>':'')+'</div></button>'}
